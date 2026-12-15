@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { Navbar } from "@/components/layout/Navbar";
 import About from "@/pages/public/About";
@@ -24,9 +25,11 @@ describe("public navigation", () => {
 
   it("positions Geoffrey Akoo as a full-stack developer and cybersecurity analyst without placeholder copy", () => {
     render(
-      <MemoryRouter>
-        <About />
-      </MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <About />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
 
     expect(screen.getByText(/geoffrey akoo/i)).toBeInTheDocument();

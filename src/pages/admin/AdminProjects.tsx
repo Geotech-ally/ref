@@ -157,6 +157,7 @@ export default function AdminProjects() {
       if (targetIndex < 0 || targetIndex >= projects.length) return;
       const current = projects[index];
       const neighbor = projects[targetIndex];
+      if (!current || !neighbor) return;
       const currentOrder = current.sort_order === neighbor.sort_order ? index : current.sort_order;
       const neighborOrder = current.sort_order === neighbor.sort_order ? targetIndex : neighbor.sort_order;
 
