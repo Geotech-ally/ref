@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { signInWithPassword } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
-import { useAuthDiagnostic } from "@/hooks/useAuthDiagnostic";
 import { usePageMetadata } from "@/hooks/usePageMetadata";
-import { ErrorState } from "@/components/shared/AsyncStates";
+import { AccessProblem } from "@/components/admin/AccessProblem";
+import { AUTH_FAILURE_HELP, classifyAuthError } from "@/lib/authErrors";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email"),
@@ -36,11 +36,10 @@ export default function AdminLogin() {
   });
 
   const navigate = useNavigate();
-  const { isAuthenticated, isLoading, profile, error: authError, isAvailable } = useAuth();
+  const { isAuthenticated, isLoading, profile, error: authError, errorCode, isAvailable } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [lockedUntil, setLockedUntil] = useState<number>(0);
-  const diagnostic = useAuthDiagnostic(!isAvailable || Boolean(authError));
 
   const {
     register,
@@ -55,22 +54,7 @@ export default function AdminLogin() {
   // Only block the form when Supabase itself is not configured. A failed
   // session/profile check must not hide the form: signing in again fixes it.
   if (!isAvailable) {
-    return (
-      <Container className="flex min-h-screen items-center justify-center py-16">
-        <div className="w-full max-w-lg">
-          <h1 className="text-heading-md mb-4 text-slate-50">Admin sign-in unavailable</h1>
-          <ErrorState message="We can’t verify admin access right now. Please try again later." />
-          {diagnostic ? <p className="mt-3 text-xs text-slate-400">Diagnostic: {diagnostic}</p> : null}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-4 rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-          >
-            Try again
-          </button>
-        </div>
-      </Container>
-    );
+    return <AccessProblem title="Admin sign-in unavailable" code={errorCode ?? "unknown"} onRetry={() => window.location.reload()} />;
   }
 
   async function onSubmit(values: LoginInput) {
@@ -93,6 +77,14 @@ export default function AdminLogin() {
       setFailedAttempts(0);
       navigate("/admin", { replace: true });
     } catch (error) {
+      const failure = classifyAuthError(error, "signin");
+      if (failure.code !== "invalid-credentials") {
+        // Real failures (network, bad key, Auth outage) are reported as such and
+        // do not count towards the lockout.
+        console.error("[Admin auth] sign-in failed", { code: failure.code, status: failure.status, upstreamCode: failure.upstreamCode });
+        setFormError(`${AUTH_FAILURE_HELP[failure.code]} (Diagnostic: ${failure.code})`);
+        return;
+      }
       const nextAttempts = failedAttempts + 1;
       setFailedAttempts(nextAttempts);
       if (nextAttempts >= MAX_ATTEMPTS) {
@@ -100,17 +92,6 @@ export default function AdminLogin() {
         setFormError("Too many failed sign-in attempts. Please wait 60 seconds before trying again.");
       } else {
         setFormError("Sign-in could not be completed. Check your details and try again.");
-      }
-      if (import.meta.env.DEV) {
-        const details = error && typeof error === "object"
-          ? error as { name?: unknown; message?: unknown; code?: unknown; status?: unknown }
-          : { message: String(error) };
-        console.error("[Admin login] sign-in failed", {
-          name: details.name,
-          message: details.message,
-          code: details.code,
-          status: details.status,
-        });
       }
     }
   }
@@ -151,8 +132,12 @@ export default function AdminLogin() {
 
         {authError ? (
           <p role="status" className="text-sm text-amber-300">
-            We couldn’t verify your saved session. Sign in again to continue.
-            {diagnostic ? ` (Diagnostic: ${diagnostic})` : ""}
+            We couldn’t verify your saved session. {AUTH_FAILURE_HELP[errorCode ?? "unknown"]} (Diagnostic: {errorCode ?? "unknown"})
+          </p>
+        ) : null}
+        {!authError && !isLoading && isAuthenticated && !profile ? (
+          <p role="status" className="text-sm text-amber-300">
+            {AUTH_FAILURE_HELP["profile-missing"]} (Diagnostic: profile-missing)
           </p>
         ) : null}
 

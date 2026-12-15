@@ -9,14 +9,12 @@ const authState = vi.hoisted(() => ({
     isAuthenticated: false,
     profile: null,
     error: null as Error | null,
+    errorCode: null as string | null,
     isAvailable: true,
   },
 }));
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => authState.value }));
-vi.mock("@/hooks/useAuthDiagnostic", () => ({
-  useAuthDiagnostic: (enabled: boolean) => (enabled ? "missing-config" : null),
-}));
 
 function renderLogin() {
   return render(
@@ -28,19 +26,20 @@ function renderLogin() {
 
 describe("admin sign-in availability", () => {
   it("still shows the sign-in form when the saved session check fails", () => {
-    authState.value = { ...authState.value, error: new Error("profile lookup failed"), isAvailable: true };
+    authState.value = { ...authState.value, error: new Error("profile lookup failed"), errorCode: "network-failure", isAvailable: true };
     renderLogin();
 
     expect(screen.getByRole("heading", { name: /sign in/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
     expect(screen.getByText(/couldn’t verify your saved session/i)).toBeInTheDocument();
+    expect(screen.getByText(/diagnostic: network-failure/i)).toBeInTheDocument();
   });
 
-  it("blocks the form and reports a diagnostic when Supabase is not configured", () => {
-    authState.value = { ...authState.value, error: new Error("unavailable"), isAvailable: false };
+  it("blocks the form and reports the cause when Supabase is not configured", () => {
+    authState.value = { ...authState.value, error: new Error("unavailable"), errorCode: "config-missing", isAvailable: false };
     renderLogin();
 
     expect(screen.getByRole("heading", { name: /admin sign-in unavailable/i })).toBeInTheDocument();
-    expect(screen.getByText(/diagnostic: missing-config/i)).toBeInTheDocument();
+    expect(screen.getByText(/diagnostic: config-missing/i)).toBeInTheDocument();
   });
 });
