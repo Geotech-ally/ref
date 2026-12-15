@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { signInWithPassword } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
+import { useAuthDiagnostic } from "@/hooks/useAuthDiagnostic";
 import { usePageMetadata } from "@/hooks/usePageMetadata";
 import { ErrorState } from "@/components/shared/AsyncStates";
 
@@ -39,6 +40,7 @@ export default function AdminLogin() {
   const [formError, setFormError] = useState<string | null>(null);
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [lockedUntil, setLockedUntil] = useState<number>(0);
+  const diagnostic = useAuthDiagnostic(!isAvailable || Boolean(authError));
 
   const {
     register,
@@ -50,12 +52,15 @@ export default function AdminLogin() {
     return <Navigate to="/admin" replace />;
   }
 
-  if (!isAvailable || authError) {
+  // Only block the form when Supabase itself is not configured. A failed
+  // session/profile check must not hide the form: signing in again fixes it.
+  if (!isAvailable) {
     return (
       <Container className="flex min-h-screen items-center justify-center py-16">
         <div className="w-full max-w-lg">
           <h1 className="text-heading-md mb-4 text-slate-50">Admin sign-in unavailable</h1>
           <ErrorState message="We can’t verify admin access right now. Please try again later." />
+          {diagnostic ? <p className="mt-3 text-xs text-slate-400">Diagnostic: {diagnostic}</p> : null}
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -143,6 +148,13 @@ export default function AdminLogin() {
           />
           {errors.password ? <p role="alert" className="mt-1 text-sm text-red-400">{errors.password.message}</p> : null}
         </div>
+
+        {authError ? (
+          <p role="status" className="text-sm text-amber-300">
+            We couldn’t verify your saved session. Sign in again to continue.
+            {diagnostic ? ` (Diagnostic: ${diagnostic})` : ""}
+          </p>
+        ) : null}
 
         {formError ? <p role="alert" className="text-sm text-red-400">{formError}</p> : null}
 

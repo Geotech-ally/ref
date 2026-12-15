@@ -3,8 +3,9 @@ import { Navigate, Outlet, NavLink, Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Menu, X, LogOut, ExternalLink } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useAuthDiagnostic } from "@/hooks/useAuthDiagnostic";
 import { usePageMetadata } from "@/hooks/usePageMetadata";
-import { signOut } from "@/lib/auth";
+import { clearLocalSession, signOut } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { Container } from "@/components/layout/Container";
 import { ErrorState } from "@/components/shared/AsyncStates";
@@ -32,6 +33,7 @@ export function AdminLayout() {
   const { isLoading, isAuthenticated, profile, error: authError, isAvailable } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
+  const diagnostic = useAuthDiagnostic(!isLoading && (!isAvailable || Boolean(authError)));
 
   usePageMetadata({
     title: "Admin | Geoffrey Akoo",
@@ -68,13 +70,25 @@ export function AdminLayout() {
       <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-5 py-16">
         <h1 className="text-heading-md mb-4 text-slate-50">Admin access unavailable</h1>
         <ErrorState message="We can’t verify admin access right now. Please try again later." />
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="mt-4 self-start rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-        >
-          Try again
-        </button>
+        {diagnostic ? <p className="mt-3 text-xs text-slate-400">Diagnostic: {diagnostic}</p> : null}
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            Try again
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void clearLocalSession().then(() => navigate("/admin/login", { replace: true }));
+            }}
+            className="rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            Sign out and start over
+          </button>
+        </div>
       </main>
     );
   }

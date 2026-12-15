@@ -20,6 +20,26 @@ export async function signOut() {
   if (error) throw error;
 }
 
+/**
+ * Drops a stored session from this browser even when the network or the
+ * Supabase project is unreachable, so a broken saved session can never lock
+ * the admin out of the sign-in form.
+ */
+export async function clearLocalSession() {
+  try {
+    await supabase.auth.signOut({ scope: "local" });
+  } catch {
+    // fall through to the manual cleanup below
+  }
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("sb-") && key.endsWith("-auth-token")) localStorage.removeItem(key);
+    }
+  } catch {
+    // storage unavailable (private mode, blocked cookies)
+  }
+}
+
 export async function getCurrentSession() {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
